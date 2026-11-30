@@ -396,7 +396,7 @@ jobs:
           # enables one by adding it to the Suites of its release's file.
           for d in published/dists/*/; do
             c=$(basename "$d")
-            case "$c" in *-snapshot|*-preview|*-preview-next) continue ;; esac
+            case "$c" in *-snapshot|*-preview|*-preview-next|*-release) continue ;; esac
             mkdir -p "published/$c"
             ./build/mksources.sh "$c" > "published/$c/xymon.sources"
           done

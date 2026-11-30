@@ -80,6 +80,7 @@ enables the first; the others are added by hand, per host.
 | `<codename>-snapshot` | upstream `main`, nightly | `4.3.32~git202611250108.dc9c799-0~~xymon13+…` |
 | `<codename>-preview` | a xymon-experimental preview: the 2 newest of every unreleased milestone | `4.3.32~preview5-0~~xymon13+…` |
 | `<codename>-preview-next` | the previews of the next release alone — **the usual choice** | the same |
+| `<codename>-release` | a tagged release Debian has not packaged yet | `4.3.32-0~~xymon13+…` |
 
 A **snapshot** is a pre-release of the next version, with no release testing.
 A **preview** is a test build of an upcoming release: xymon's `main` plus the
@@ -108,13 +109,16 @@ pre-release is this repository's reading of what Debian's package of the next
 version will be, and upgrades to it when it arrives.
 
 **A release Debian has not packaged yet** is built the same way, from
-xymon's `rel-X.Y.Z` tag, and goes to the stable suite as
-`X.Y.Z-0~~xymon<VERSION_ID>+…`, the night the tag is seen. It sorts above
-every snapshot and preview of X.Y.Z, whose hosts move onto it, and below
-Debian's `X.Y.Z-1`. When Debian uploads that and `source.dsc.sha256` is set
-to it, the stable suite gets Debian's package rebuilt, as for 4.3.31, and
-`apt` moves on to it. Between the two, the stable suite holds this
-repository's reading of the packaging, not a package Debian made.
+xymon's `rel-X.Y.Z` tag, and goes to the `<codename>-release` channel as
+`X.Y.Z-0~~xymon<VERSION_ID>+…`, the night the tag is seen — **not** the stable
+suite, which stays Debian's alone, so the official package always replaces
+this repository's with no divergence. It sorts above every snapshot and
+preview of X.Y.Z, whose hosts move onto it, and below Debian's `X.Y.Z-1`. A
+host that wants the release before Debian packages it adds
+`<codename>-release`, as it would any other channel. When Debian uploads that
+version and `source.dsc.sha256` is set to it, the stable suite gets Debian's
+package rebuilt, as for 4.3.31, `apt` moves on to it, and the tag-build is
+dropped from the release channel.
 
 ## Layout
 
@@ -165,9 +169,11 @@ The pre-release suites are pruned, by xymon-rpm's rules. A snapshot suite
 keeps the newest **10 upstream commits**, and of each only its newest
 packaging rebuild. A preview suite keeps the newest **2 previews** of each
 unreleased milestone; a milestone's previews go once its release is in the
-stable suite, and `-preview-next` is rebuilt from what is left on every
-publish. Pruning removes whole builds, server and client together, and the
-publish log names each one.
+stable suite or the release channel, and `-preview-next` is rebuilt from what
+is left on every publish. The release channel keeps the newest packaging of
+each tag-build, and drops a milestone once Debian's package of it reaches the
+stable suite. Pruning removes whole builds, server and client together, and
+the publish log names each one.
 
 ## Testing
 
@@ -206,8 +212,8 @@ Push, pull request and the nightly cron build both lines. What publishes:
 - **preview**: a dispatch with `xymon_ref=preview-X.Y.Z-N`, which the nightly
   **previews** workflow sends for each new published preview;
 - **a release from upstream's tag**: a dispatch with `xymon_ref=rel-X.Y.Z`,
-  which the same workflow sends once xymon has the tag, until the stable
-  suites hold that version.
+  published to the `<codename>-release` channel, which the same workflow sends
+  once xymon has the tag, until the stable suites hold that version.
 
 A dispatch of any other ref, a branch, a sha or a pull request of xymon
 (`pr/NNN`), builds artifacts

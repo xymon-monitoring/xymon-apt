@@ -66,8 +66,9 @@ Debian's maintainers have not packaged the version these builds lead to.
 What is here is the smallest change that makes their 4.3.31 packaging build
 and run on the newer upstream, keeping every choice they made: the same
 paths, the same included files, the same access rule. When they package that
-version they may choose differently, and theirs then replaces, in the
-stable suite, the release built here from upstream's tag.
+version they may choose differently, and theirs then replaces this
+repository's: Debian's package in the stable suite, and the tag-build dropped
+from the release channel.
 
 ## When the build goes red
 

@@ -82,8 +82,9 @@ publishes one line per run:
 - **from upstream**, for every build of xymon's `main` (the cron, a push, a
   dispatch naming `main`), for a dispatched `preview-*` tag, and for a
   dispatched `rel-*` tag, a release Debian has not packaged yet. The
-  version files each package: a snapshot or a preview in its suite, a
-  release in the stable one. The version
+  version files each package into a suite of its own beside the stable one: a
+  snapshot, a preview, or a tag-build release in the `<codename>-release`
+  channel. The stable suite is Debian's alone. The version
   names the upstream commit and the packaging commit, so a run that changes
   neither publishes nothing. A push or cron run built the stable line too;
   those packages are tests and are not downloaded.

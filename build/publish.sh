@@ -16,13 +16,16 @@
 # published there stays: people pin a version and roll back, and a suite whose
 # target left the build matrix keeps being served as it was.
 #
-# A release built here from an upstream tag, X.Y.Z-0~~xymon..., goes to the
-# stable suite too: it is a release. A pre-release goes to a suite of its
-# own beside it, by its version:
+# A pre-release, and a release built here from an upstream tag before Debian
+# has packaged that version, each go to a suite of their own beside the stable
+# one, chosen by the version. Only Debian's package reaches the stable suite,
+# so the official package replaces this repository's with no divergence:
 #   X.Y.Z~git...      <codename>-snapshot      a build of upstream main
 #   X.Y.Z~preview<N>  <codename>-preview       a xymon-experimental preview
-# and <codename>-preview-next is rebuilt on every run from the previews of
-# the next release alone. Those three are bounded by the retention below.
+#   X.Y.Z-0~~xymon... <codename>-release       a release Debian has not packaged
+#                                              yet (a clean X.Y.Z, no ~git/~preview)
+# <codename>-preview-next is rebuilt on every run from the previews of the next
+# release alone. All four are bounded by the retention below.
 #
 # XYMON_GPG_KEY names the signing key (default: gpg's default key).
 # XYMON_SNAPSHOT_KEEP and XYMON_PREVIEW_KEEP override the retention.
@@ -42,9 +45,13 @@ command -v apt-ftparchive >/dev/null ||
 # cannot be filed where its version does not belong.
 suite_for() {
 	case "$2" in
-	*~git*)     echo "$1-snapshot" ;;
-	*~preview*) echo "$1-preview" ;;
-	*)          echo "$1" ;;
+	*~git*)      echo "$1-snapshot" ;;
+	*~preview*)  echo "$1-preview" ;;
+	# A tag-build: a clean X.Y.Z at revision -0, no ~git/~preview (those are
+	# caught above). A Debian rebuild is X.Y.Z-<N>~~xymon with N>=1, so it
+	# misses this and reaches the stable suite.
+	*-0~~xymon*) echo "$1-release" ;;
+	*)           echo "$1" ;;
 	esac
 }
 
@@ -90,9 +97,9 @@ done
 echo "  $new new package(s)"
 
 # The pre-release channels, each a suite of its own beside the stable one:
-# <codename>-snapshot, <codename>-preview, <codename>-preview-next, named as
-# xymon-rpm names its channels.
-channels="snapshot preview preview-next"
+# <codename>-snapshot, <codename>-preview, <codename>-preview-next, and
+# <codename>-release, named as xymon-rpm names its channels.
+channels="snapshot preview preview-next release"
 
 # drop_except <pool-dir> <kept-versions> <why>: remove every package whose
 # version is not in the list. Whole builds go, never single files: the server
@@ -146,9 +153,12 @@ for dir in "$repodir"/pool/*-preview; do
 	c=$(basename "$dir")
 	c=${c%-preview}
 	echo "== pruning ${dir#"$repodir"/} (keeping $pkeep previews per unreleased milestone) =="
-	# The milestones the stable suite holds: X.Y.Z-..., with no "~" before
-	# the revision.
-	released=$(versions_in "$repodir/pool/$c" | sed -n 's/^\([0-9][0-9.]*\)-.*/\1/p' | sort -u)
+	# The milestones already released: X.Y.Z-..., with no "~" before the
+	# revision. Both the stable suite (Debian's packages) and the release
+	# channel (tag-builds) count -- a tag-build of X.Y.Z ends its previews
+	# just as Debian's package would.
+	released=$({ versions_in "$repodir/pool/$c"; versions_in "$repodir/pool/$c-release"; } \
+		| sed -n 's/^\([0-9][0-9.]*\)-.*/\1/p' | sort -u)
 	# 4.3.32~preview5-0~~xymon13+202611251000pab12cd3 -> milestone 4.3.32,
 	# preview 4.3.32~preview5.
 	kept=$(versions_in "$dir" | awk -v k="$pkeep" -v rel="$released" '
@@ -175,6 +185,27 @@ for dir in "$repodir"/pool/*-preview; do
 		done
 	fi
 	echo "  $c-preview-next: ${next:-no unreleased milestone}"
+done
+
+# --- release channel retention -----------------------------------------
+#
+# A tag-build is a release Debian has not packaged yet. Once Debian's own
+# version of that milestone reaches the stable suite it outranks the
+# tag-build, which is then dead weight: drop it. Otherwise keep the newest
+# packaging of each milestone.
+for dir in "$repodir"/pool/*-release; do
+	[ -d "$dir" ] || continue
+	c=$(basename "$dir")
+	c=${c%-release}
+	echo "== pruning ${dir#"$repodir"/} (dropping milestones the stable suite now holds) =="
+	released=$(versions_in "$repodir/pool/$c" | sed -n 's/^\([0-9][0-9.]*\)-.*/\1/p' | sort -u)
+	# 4.3.32-0~~xymon13+202611251000pab12cd3 -> milestone 4.3.32.
+	kept=$(versions_in "$dir" | awk -v rel="$released" '
+		BEGIN { n = split(rel, r, "\n"); for (i = 1; i <= n; i++) isrel[r[i]] = 1 }
+		{ m = $0; sub(/-.*/, "", m) }
+		isrel[m] { next }
+		!(m in seen) { seen[m] = 1; print }')
+	drop_except "$dir" "$kept" "its milestone is now in the stable suite, or superseded packaging"
 done
 
 # The architectures a suite's pool holds, space-separated.
@@ -243,7 +274,7 @@ for dir in "$repodir"/pool/*/; do
 	# instead of finding nothing. So the suites exist from the first
 	# publish, and the file never has to be fetched again when a channel
 	# starts.
-	case "$c" in *-snapshot|*-preview|*-preview-next) continue ;; esac
+	case "$c" in *-snapshot|*-preview|*-preview-next|*-release) continue ;; esac
 	for ch in $channels; do
 		[ -z "$(archs_of "$c-$ch")" ] || continue
 		mksuite "$c-$ch" "$archs"

@@ -145,7 +145,7 @@ check "a publish with no package for $c keeps the suite" 'listed "$c" "$s2"'
 check "and it is still signed" 'gpg --batch --verify "$tree/dists/$c/InRelease"'
 
 # --- the pre-release channels exist, empty, before anything is built ---
-for ch in snapshot preview preview-next; do
+for ch in snapshot preview preview-next release; do
 	check "the suite $c-$ch exists, signed" 'gpg --batch --verify "$tree/dists/$c-$ch/InRelease"'
 	check "and lists no package" '[ ! -s "$tree/dists/$c-$ch/main/binary-$arch/Packages" ]'
 done
@@ -155,8 +155,9 @@ check "apt-get update accepts the repository and its signature" 'update "$c"'
 check "apt's candidate is the newest published rebuild" '[ "$(candidate)" = "$s2" ]'
 check "apt can still see the superseded version" 'apt-cache madison xymon-client | grep -qF "$s1"'
 check "the generated file names the channels a host can add" 'grep -q "^#   $c-snapshot " "$list"'
+check "including the release channel" 'grep -q "^#   $c-release " "$list"'
 check "apt-get update accepts the empty channels beside the stable suite" \
-	'update "$c $c-snapshot $c-preview $c-preview-next"'
+	'update "$c $c-snapshot $c-preview $c-preview-next $c-release"'
 check "and the candidate is still the stable suite's" '[ "$(candidate)" = "$s2" ]'
 
 # --- snapshots: their own suite, and a retention that counts upstream ---
@@ -201,26 +202,33 @@ check "and not a later milestone's" '! listed "$c-preview-next" "$(pre 4.3.33~pr
 check "a host that added $c-preview-next gets the next release's newest preview" \
 	'update "$c $c-preview-next" && [ "$(candidate)" = "$(pre 4.3.32~preview3)" ]'
 # 4.3.32 is released, and Debian has not packaged it: built here from the
-# upstream tag, as the pre-releases are, so from a pre-* artifact. Its
-# version says release, and it reaches the stable suite.
+# upstream tag, as the pre-releases are, so from a pre-* artifact. Its version
+# says release, and it reaches the release channel -- never the stable suite,
+# which stays Debian's alone.
 r32="4.3.32-0~~xymon$v+$p1"
 fake "$work/a8/pre-$c-$arch" "$r32"
 publish "$work/a8"
-check "a release built from an upstream tag is filed in the stable suite" \
-	'has "$c" "$r32" && listed "$c" "$r32" && gone "$c-snapshot" "$r32" && gone "$c-preview" "$r32"'
+check "a release built from an upstream tag is filed in $c-release" \
+	'has "$c-release" "$r32" && listed "$c-release" "$r32"'
+check "and never in the stable suite, the snapshot or the preview" \
+	'gone "$c" "$r32" && ! listed "$c" "$r32" && gone "$c-snapshot" "$r32" && gone "$c-preview" "$r32"'
 check "a released milestone keeps no preview" \
 	'gone "$c-preview" "$(pre 4.3.32~preview3)" && gone "$c-preview" "$(pre 4.3.32~preview2)"'
 check "$c-preview-next moves on to the following milestone" \
 	'listed "$c-preview-next" "$(pre 4.3.33~preview1)" && ! listed "$c-preview-next" "$(pre 4.3.32~preview3)"'
-check "the release outranks the snapshots and previews of its version" \
-	'update "$c $c-snapshot" && [ "$(candidate)" = "$r32" ]'
-# Debian then packages 4.3.32: its rebuild replaces the one built here.
+check "a host on the stable suite alone is not offered the tag-build" \
+	'update "$c" && [ "$(candidate)" != "$r32" ]'
+check "a host that added $c-release gets it, outranking the snapshots and previews" \
+	'update "$c $c-release $c-snapshot" && [ "$(candidate)" = "$r32" ]'
+# Debian then packages 4.3.32: its rebuild reaches the stable suite and
+# outranks the tag-build, which is dropped from the release channel.
 d32="4.3.32-1~~xymon$v+1"
 fake "$work/a8d/pub-$c-$arch" "$d32"
 publish "$work/a8d"
-check "the rebuild of Debian's package of that release is the candidate after it" \
+check "Debian's rebuild of that release is in the stable suite" 'has "$c" "$d32" && listed "$c" "$d32"'
+check "the stable candidate is it, for a host on the stable suite alone" \
 	'update "$c" && [ "$(candidate)" = "$d32" ]'
-check "and the one built from the tag stays available" 'has "$c" "$r32" && listed "$c" "$r32"'
+check "and the superseded tag-build is dropped from $c-release" 'gone "$c-release" "$r32"'
 # And 4.3.33: no unreleased milestone is left.
 fake "$work/a9/pub-$c-$arch" "4.3.33-1~~xymon$v+1"
 publish "$work/a9"
@@ -228,7 +236,7 @@ check "with no unreleased milestone, $c-preview-next is empty, and still served"
 	'[ ! -s "$tree/dists/$c-preview-next/main/binary-$arch/Packages" ] && gpg --batch --verify "$tree/dists/$c-preview-next/InRelease"'
 check "and so is $c-preview" \
 	'[ ! -s "$tree/dists/$c-preview/main/binary-$arch/Packages" ] && gpg --batch --verify "$tree/dists/$c-preview/InRelease"'
-check "apt still accepts every suite" 'update "$c $c-snapshot $c-preview $c-preview-next"'
+check "apt still accepts every suite" 'update "$c $c-snapshot $c-preview $c-preview-next $c-release"'
 
 # A repository signed by another key is refused: the Signed-By in the
 # generated file is what binds it, not a key the host happens to trust.
