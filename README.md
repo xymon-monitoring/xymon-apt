@@ -8,9 +8,12 @@ Debian/Ubuntu counterpart of
 published the same way.
 
 > [!WARNING]
-> **Highly experimental.** New packaging with no production use. Package
-> versioning, suites and repository structure may still change without
-> notice — do not point production machines at it yet.
+> **Highly experimental** and **unofficial.** The official Xymon package for
+> Debian and Ubuntu is [Debian's own](https://tracker.debian.org/pkg/xymon);
+> prefer it wherever it covers your release. This repository only backports
+> that package to releases that lack the current version, and has no
+> production use yet — versioning, suites and repository structure may still
+> change without notice, so do not point production machines at it.
 
 ## What it ships
 
