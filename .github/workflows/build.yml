@@ -105,9 +105,10 @@ jobs:
     name: ${{ matrix.codename }}-${{ matrix.arch }}${{ matrix.line == 'pre' && '-pre' || '' }}
     needs: plan
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    # 45, not the 30 of the other jobs: a pre-release build runs upstream
-    # main's test suite, several times the size of the release's.
-    timeout-minutes: 45
+    # 60, not the 30 of the other jobs: a pre-release build runs upstream
+    # main's test suite, several times the size of the release's, and both
+    # lines then run Debian's autopkgtest against the installed package.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       # Pinned codenames, never "stable"/"latest": a moving tag would move
@@ -156,6 +157,27 @@ jobs:
 
       - name: Install test (upgrade from the distro's official xymon)
         run: docker run --rm -v "$PWD:/w:ro" "${{ matrix.image }}" /w/tests/install.sh /w/out upgrade
+
+      # Debian's own DEP-8 test (debian/tests/xymon-testsuite) runs upstream's
+      # suite against the INSTALLED package, CC unset so its compile tests
+      # skip. install.sh shows the package runs; this shows it passes that
+      # suite, the way Debian's CI does. Both lines: skipping the compile
+      # tests (the slow part) leaves it a few minutes on top of the
+      # build-time suite, so the pre line carries it too -- the line where an
+      # upstream regression shows first. build-deb.sh leaves the pristine
+      # patched source in out/src, which carries debian/tests. Exit 0 = all
+      # passed, 2 = some skipped; both are a pass.
+      - name: autopkgtest (Debian's debian/tests on the installed package)
+        run: |
+          docker run --rm -v "$PWD:/w:ro" "${{ matrix.image }}" sh -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y --no-install-recommends autopkgtest
+            cp -a /w/out/src /tmp/src
+            rc=0
+            autopkgtest --no-built-binaries \
+              /w/out/xymon_*.deb /w/out/xymon-client_*.deb /tmp/src -- null || rc=$?
+            [ "$rc" = 0 ] || [ "$rc" = 2 ]'
 
       # pub-* is the stable line and pre-* the pre-release one: the publish
       # job takes one or the other, never both.

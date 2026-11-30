@@ -119,6 +119,11 @@ if [ -n "$QUILT" ]; then
     apt-get install -y --no-install-recommends quilt
     QUILT_PATCHES=debian/patches quilt push -a --fuzz=0
 fi
-dpkg-buildpackage -b -us -uc
+# Keep the pristine patched source (debian/tests and the upstream test suite
+# included) for build.yml's autopkgtest step, which runs Debian's DEP-8 test
+# against the installed package from a clean tree -- dpkg-buildpackage dirties
+# this one.
 mkdir -p "$OUT"
+cp -a "$WORK/src" "$OUT/src"
+dpkg-buildpackage -b -us -uc
 mv ../*.deb "$OUT"/
