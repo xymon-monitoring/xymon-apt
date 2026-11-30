@@ -32,8 +32,9 @@ git clone -q --filter=blob:none https://github.com/xymon-monitoring/xymon.git "$
 case "$ref" in
 rel-*)
 	# A release Debian has not packaged yet, built as the pre-releases
-	# are. Only an exact tag is one: a branch named rel-... is not, and
-	# would otherwise reach the stable suites under a release's version.
+	# are and published to the <codename>-release channel. Only an exact
+	# tag is one: a branch named rel-... is not, and would otherwise be
+	# built and published as a release it is not.
 	echo "$ref" | grep -Eq '^rel-[0-9]+\.[0-9]+\.[0-9]+$' ||
 		{ echo "prepare-source.sh: $ref is not rel-X.Y.Z" >&2; exit 1; }
 	git -C "$dir/git" rev-parse -q --verify "refs/tags/$ref" >/dev/null ||

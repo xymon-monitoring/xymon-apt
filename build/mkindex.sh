@@ -72,7 +72,7 @@ done
 suites=
 for d in "$repodir"/dists/*/; do
 	[ -d "$d" ] || continue
-	case "$(basename "$d")" in *-snapshot|*-preview|*-preview-next) continue ;; esac
+	case "$(basename "$d")" in *-snapshot|*-preview|*-preview-next|*-release) continue ;; esac
 	suites="$suites $(basename "$d")"
 done
 suites=${suites# }

@@ -41,8 +41,9 @@ cat <<EOF
 #   $codename-snapshot      builds of upstream main, with no release testing
 #   $codename-preview       previews of every unreleased milestone
 #   $codename-preview-next  previews of the next release alone
+#   $codename-release       a tagged release Debian has not packaged yet
 #
-# e.g. "Suites: $codename $codename-snapshot". Add one of them, not a
+# e.g. "Suites: $codename $codename-release". Add one of them, not a
 # snapshot together with a preview: they are different lines of code.
 Types: deb
 URIs: $base
