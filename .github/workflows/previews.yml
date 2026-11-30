@@ -1,7 +1,6 @@
 name: previews
 
-# Builds each new xymon-experimental preview into the preview suites, and
-# each new release into the stable ones, as
+# Builds each new xymon-experimental preview into the preview suites, as
 # xymon-rpm's workflow of the same name does. For every milestone with no
 # rel-<milestone> tag in xymon yet, the highest published preview is looked
 # for in the published tree (xymon-apt-archive); one that is not there is
@@ -9,12 +8,16 @@ name: previews
 # builds, tests and publishes it as it would main. Drafts are not published
 # previews, so they are not seen.
 #
-# A milestone that has its rel-<milestone> tag gets no more previews; its
-# release is built instead, as xymon_ref=rel-<milestone>, until the stable
-# suites hold a package of that version: the one built here from the tag, or
-# the rebuild of Debian's once Debian has packaged it and source.dsc.sha256
-# names it. Nothing else starts that build: xymon's release flow does not
-# reach this repository.
+# A milestone that has its rel-<milestone> tag gets no more previews.
+# Building its release from the tag (xymon_ref=rel-<milestone>) is HELD and
+# not auto-dispatched: it would ship Debian's packaging to users before the
+# Debian maintainer has packaged that version (issue #11). It can still be
+# built by hand. When re-enabled, it runs until the stable suites hold a
+# package of that version -- the one built here from the tag, or the rebuild
+# of Debian's once Debian has packaged it and source.dsc.sha256 names it --
+# and its already-published check must then look in the release channel, not
+# the stable pool. Nothing else starts that build: xymon's release flow does
+# not reach this repository.
 #
 # A build that fails is dispatched again the next day: the archive is the
 # only record of what was built, and it holds successes alone.
@@ -56,8 +59,12 @@ jobs:
                   if printf '%s\n' "$stable" | grep -qF "/xymon_$m-"; then
                     echo "$m: released, and in the stable suites"
                   else
-                    gh workflow run build.yml -R "$REPO" --ref main -f xymon_ref="rel-$m"
-                    echo "$m: released, not in the stable suites yet: rel-$m dispatched" | tee -a "$GITHUB_STEP_SUMMARY"
+                    # Held: a release built from upstream's tag uses Debian's
+                    # packaging and would ship to users before the Debian
+                    # maintainer has packaged that version. Not auto-dispatched
+                    # pending agreement with the maintainer (issue #11); build
+                    # it by hand with xymon_ref=rel-$m if wanted.
+                    echo "$m: released, not in the stable suites yet: rel-$m NOT dispatched (held, see #11)" | tee -a "$GITHUB_STEP_SUMMARY"
                   fi
                 elif printf '%s\n' "$published" | grep -qF "/xymon_$m~preview$n-"; then
                   echo "$m: preview$n already published"
