@@ -145,8 +145,10 @@ xymon-archive-keyring.asc, fingerprint   the public signing key
 | `4.3.32~git…`, `4.3.32~preview5…` | < | `4.3.32-0~~xymon13+…` | a release built from upstream's tag ends its pre-releases |
 | `4.3.32-0~~xymon13+…` | < | `4.3.32-1~~xymon13+1`, `4.3.32-1` | Debian's package of it wins, rebuilt here or official |
 
-Once Debian ships 4.3.31 for a release (backports or archive), `apt` moves to it
-with no downgrade: same packaging, same files. `tests/vercmp.sh` asserts the
+Once Debian ships 4.3.31 for a release, moving to it is an upgrade, never a
+downgrade: same packaging, same files. From the release's own archive `apt`
+does it by itself. From its backports it takes `apt install -t
+<codename>-backports xymon`: `apt` installs nothing from backports unasked. `tests/vercmp.sh` asserts the
 whole table on every build.
 
 A published version is immutable. A change in `backport/` ships by dispatching
