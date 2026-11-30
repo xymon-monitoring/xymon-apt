@@ -22,9 +22,8 @@ source (uploaded to unstable on 2026-11-07 by its Debian maintainers), rebuilt
 for each release. Nothing is repackaged here, which is the one place this
 repository differs from xymon-rpm by design: Debian already packages Xymon,
 so the work is carrying that package to releases that lack this version.
-That is the stable suite for a version Debian has packaged. For a release
-Debian has not packaged yet, and for the pre-release suites, the same
-packaging is put on the upstream tree (*Channels*).
+That is the stable suite. The pre-release suites, and a release Debian has not
+packaged yet, put the same packaging on the upstream tree instead (*Channels*).
 
 - `source.dsc.sha256` pins Debian's `.dsc`. `build/build-deb.sh` fetches it
   from the Debian archive, and `dpkg-source` verifies every file it lists.
@@ -40,12 +39,34 @@ packaging is put on the upstream tree (*Channels*).
 
 ## Install
 
+Add the repository — fetches the signed sources file for your release,
+installs nothing:
+
 ```sh
+C=$(. /etc/os-release; echo "$VERSION_CODENAME")
 sudo curl -fsSLo /etc/apt/sources.list.d/xymon.sources \
-  "https://xymon-monitoring.github.io/xymon-apt/$(. /etc/os-release; echo "$VERSION_CODENAME")/xymon.sources"
+  "https://xymon-monitoring.github.io/xymon-apt/$C/xymon.sources"
+```
+
+**Test a snapshot or preview** — what this repository is for. Enable one
+channel, then install:
+
+```sh
+# previews of the next release (usual); or $C-snapshot for upstream main
+sudo sed -i "s/^Suites: .*/Suites: $C $C-preview-next/" /etc/apt/sources.list.d/xymon.sources
 sudo apt update
-sudo apt install xymon          # server (pulls in xymon-client)
-sudo apt install xymon-client   # client only
+sudo apt install xymon          # server, pulls in xymon-client (or xymon-client alone)
+```
+
+Add one channel at a time ([Channels](#channels) lists them) — a snapshot and a
+preview are different code. For testing, not production.
+
+**Stable:** prefer Debian's package or its `-backports`. Use the stable suite
+here only where Debian has not shipped the version (e.g. 4.3.31 on bookworm) —
+the fetched file already enables it:
+
+```sh
+sudo apt update && sudo apt install xymon   # or xymon-client
 ```
 
 That one file names the repository and carries the signing key, which then
@@ -103,25 +124,23 @@ lines of code, and `apt` would install whichever sorts higher. Remove the
 suite to stop following it; the packages already installed stay until the
 release of their version, which outranks them.
 
-**What a pre-release is built with.** Not a Debian package of that version,
-which does not exist yet: Debian's packaging of 4.3.31, from the same pinned
-`.dsc`, on the upstream tree. Where that packaging does not fit the newer
-upstream, [`prerelease/`](prerelease/README.md) carries the difference: today
-two of Debian's patches rebased, a few changes to `debian/rules`, and install and docs lists without the upgrade files upstream removed. So a
-pre-release is this repository's reading of what Debian's package of the next
-version will be, and upgrades to it when it arrives.
+**What a pre-release is built with.** There is no Debian package of that
+version yet, so it uses Debian's 4.3.31 packaging (the same pinned `.dsc`) on
+the upstream tree. Where that packaging does not fit the newer upstream,
+[`prerelease/`](prerelease/README.md) carries the difference — today, two of
+Debian's patches rebased, a few `debian/rules` changes, and trimmed install
+and docs lists. So a pre-release is this repository's best guess at Debian's
+next package, and upgrades to it once that arrives.
 
-**A release Debian has not packaged yet** is built the same way, from
-xymon's `rel-X.Y.Z` tag, and goes to the `<codename>-release` channel as
-`X.Y.Z-0~~xymon<VERSION_ID>+…`, the night the tag is seen — **not** the stable
-suite, which stays Debian's alone, so the official package always replaces
-this repository's with no divergence. It sorts above every snapshot and
-preview of X.Y.Z, whose hosts move onto it, and below Debian's `X.Y.Z-1`. A
-host that wants the release before Debian packages it adds
-`<codename>-release`, as it would any other channel. When Debian uploads that
-version and `source.dsc.sha256` is set to it, the stable suite gets Debian's
-package rebuilt, as for 4.3.31, `apt` moves on to it, and the tag-build is
-dropped from the release channel.
+**A release Debian has not packaged yet** is built the same way, from xymon's
+`rel-X.Y.Z` tag. It goes to the `<codename>-release` channel as
+`X.Y.Z-0~~xymon<VERSION_ID>+…` — **not** the stable suite, which stays Debian's
+alone, so the official package always replaces this one cleanly. The version
+sorts above every snapshot and preview of X.Y.Z (whose hosts move onto it) and
+below Debian's `X.Y.Z-1`. A host that wants the release before Debian packages
+it adds `<codename>-release`, like any other channel. Once Debian uploads that
+version and `source.dsc.sha256` names it, the stable suite rebuilds Debian's
+package, `apt` moves on, and the tag-build is dropped from the release channel.
 
 ## Layout
 
@@ -168,15 +187,19 @@ The stable suites keep everything: people pin versions and roll back. A
 rebuild is added beside the version it supersedes, and `apt list -a xymon`
 shows both. A suite whose target is retired keeps being served as it was.
 
-The pre-release suites are pruned, by xymon-rpm's rules. A snapshot suite
-keeps the newest **10 upstream commits**, and of each only its newest
-packaging rebuild. A preview suite keeps the newest **2 previews** of each
-unreleased milestone; a milestone's previews go once its release is in the
-stable suite or the release channel, and `-preview-next` is rebuilt from what
-is left on every publish. The release channel keeps the newest packaging of
-each tag-build, and drops a milestone once Debian's package of it reaches the
-stable suite. Pruning removes whole builds, server and client together, and
-the publish log names each one.
+The pre-release suites are pruned, by xymon-rpm's rules:
+
+- **snapshot** — the newest **10 upstream commits**, each in its newest
+  packaging rebuild;
+- **preview** — the newest **2 previews** of each unreleased milestone; a
+  milestone's previews go once its release reaches the stable suite or the
+  release channel, and `-preview-next` is rebuilt from what is left on every
+  publish;
+- **release** — the newest packaging of each tag-build, dropped once Debian's
+  package of that milestone reaches the stable suite.
+
+Pruning removes whole builds, server and client together, and the publish log
+names each one.
 
 ## Testing
 
